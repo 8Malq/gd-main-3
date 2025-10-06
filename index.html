@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emotion Monitor (CDN Models)</title>
+  <script src="https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; background: #f0f4f8; }
+    #video { border: 2px solid #333; border-radius: 8px; width: 480px; height: 360px; background: black; }
+    #emotion { margin-top: 12px; font-size: 1.5em; font-weight: bold; padding: 8px 12px; border-radius: 6px; color: #fff; }
+    .emotion-happy    { background-color: #4caf50; }
+    .emotion-sad      { background-color: #2196f3; }
+    .emotion-angry    { background-color: #f44336; }
+    .emotion-surprised { background-color: #ff9800; }
+    .emotion-neutral  { background-color: #9e9e9e; }
+    .emotion-fearful  { background-color: #673ab7; }
+    .emotion-disgusted { background-color: #607d8b; }
+  </style>
+</head>
+<body>
+  <h1>Emotion Monitor</h1>
+  <video id="video" autoplay muted></video>
+  <div id="emotion">Loading models…</div>
+
+  <script>
+    // Use CDN‑hosted models
+    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+
+    Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL)
+    ]).then(startVideo)
+    .catch(err => {
+      console.error("Model load error:", err);
+      document.getElementById('emotion').textContent = "Error loading models";
+    });
+
+    function startVideo() {
+      navigator.mediaDevices.getUserMedia({ video: {} })
+        .then(stream => {
+          const video = document.getElementById('video');
+          video.srcObject = stream;
+          video.onloadedmetadata = () => {
+            video.play();
+            detectExpressions();
+          };
+        })
+        .catch(err => {
+          console.error("Camera error:", err);
+          document.getElementById('emotion').textContent = "Cannot access camera";
+        });
+    }
+
+    async function detectExpressions() {
+      const video = document.getElementById('video');
+      const emotionDiv = document.getElementById('emotion');
+
+      setInterval(async () => {
+        const detection = await faceapi
+          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+          .withFaceExpressions();
+
+        if (detection && detection.expressions) {
+          const expr = detection.expressions;
+          let max = 0;
+          let emotion = 'neutral';
+          for (const [key, prob] of Object.entries(expr)) {
+            if (prob > max) {
+              max = prob;
+              emotion = key;
+            }
+          }
+          emotionDiv.textContent = `Emotion: ${emotion}`;
+          emotionDiv.className = '';
+          emotionDiv.classList.add(`emotion-${emotion}`);
+        } else {
+          emotionDiv.textContent = "No face detected";
+          emotionDiv.className = '';
+        }
+      }, 500);
+    }
+  </script>
+</body>
+</html>
